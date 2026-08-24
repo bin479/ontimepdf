@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정렬 · 녹취록을 강의안에 붙이는 도구</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  --bg:#E6E9ED;
+  --panel:#FCFCFD;
+  --ink:#13161B;
+  --ink2:#59616E;
+  --ink3:#8A929E;
+  --line:#D0D5DD;
+  --line2:#E4E8ED;
+  --accent:#14554E;
+  --accent2:#2E8078;
+  --accent-soft:#DCEBE8;
+  --flag:#9E4E17;
+  --flag-soft:#F7E9DD;
+  --radius:3px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'IBM Plex Sans KR',system-ui,sans-serif;
+  font-weight:400;
+  font-size:15px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* ---------- header ---------- */
+header{
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
+  padding:14px 20px 12px;
+  display:flex;flex-wrap:wrap;gap:16px;
+  align-items:flex-end;
+  position:sticky;top:0;z-index:20;
+}
+.brand{margin-right:auto}
+.eyebrow{
+  font-family:'IBM Plex Mono',monospace;
+  font-size:10px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--ink3);display:block;margin-bottom:1px;
+}
+h1{
+  margin:0;font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.2;
+}
+h1 em{font-style:normal;color:var(--accent);}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{
+  background:var(--panel);border:1px solid var(--line);color:var(--ink);
+  padding:7px 13px;border-radius:var(--radius);font-weight:500;font-size:13px;
+  transition:border-color .12s,background .12s;
+  white-space:nowrap;
+}
+.btn:hover{border-color:var(--ink3);background:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#0F423C;border-color:#0F423C}
+.btn.primary:disabled{background:#B7BEC7;border-color:#B7BEC7;cursor:not-allowed}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink2);padding:7px 8px}
+.btn.ghost:hover{color:var(--ink);background:var(--line2)}
+.filetag{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink2);
+  max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  border-bottom:1px dotted var(--line);padding-bottom:1px;
+}
+.filetag.empty{color:var(--ink3)}
+
+/* ---------- ribbon (signature) ---------- */
+.ribbon-wrap{
+  background:var(--panel);border-bottom:1px solid var(--line);
+  padding:10px 20px 8px;position:sticky;top:var(--headh,64px);z-index:19;
+}
+.ribbon-label{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink3);margin-bottom:6px;
+  display:flex;justify-content:space-between;
+}
+.ribbon{
+  display:flex;height:34px;gap:1px;align-items:flex-end;
+  background:var(--line2);padding:2px;border-radius:var(--radius);
+  overflow:hidden;
+}
+.ribbon .seg{
+  flex:1 1 auto;min-width:2px;background:var(--accent);
+  border-radius:1px;transition:opacity .12s;cursor:pointer;
+}
+.ribbon .seg:hover{outline:1px solid var(--ink)}
+.ribbon .seg.flagged{background:var(--flag)}
+.ribbon .seg.active{outline:2px solid var(--ink);outline-offset:0}
+.ribbon .brk{flex:0 0 2px;background:var(--ink3);align-self:stretch;cursor:default}
+.ribbon-empty{
+  height:34px;display:flex;align-items:center;justify-content:center;
+  background:var(--line2);border-radius:var(--radius);
+  font-size:12px;color:var(--ink3);
+}
+
+/* ---------- layout ---------- */
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:1px;background:var(--line);min-height:60vh}
+.col{background:var(--bg);min-width:0;display:flex;flex-direction:column}
+.colhead{
+  background:var(--panel);border-bottom:1px solid var(--line);
+  padding:9px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  position:sticky;top:calc(var(--headh,64px) + var(--ribh,66px));z-index:18;
+}
+.colhead h2{
+  margin:0;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  font-family:'IBM Plex Mono',monospace;color:var(--ink2);margin-right:auto;
+}
+.pager{display:flex;align-items:center;gap:6px}
+.pager .num{
+  font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;
+  min-width:64px;text-align:center;color:var(--ink);
+}
+.iconbtn{
+  border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);
+  width:26px;height:26px;display:grid;place-items:center;color:var(--ink2);font-size:13px;line-height:1;
+}
+.iconbtn:hover:not(:disabled){border-color:var(--ink3);color:var(--ink)}
+.iconbtn:disabled{opacity:.35;cursor:not-allowed}
+
+/* ---------- slide pane ---------- */
+.slide-pane{padding:18px;overflow:auto;flex:1}
+.slide-frame{
+  background:#fff;border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,20,28,.06);
+  margin:0 auto;max-width:100%;
+}
+#pdfCanvas{display:block;width:100%;height:auto}
+.slide-text{
+  padding:24px 26px;font-size:14px;line-height:1.7;color:var(--ink);
+  white-space:pre-wrap;word-break:break-word;
+}
+.slide-text .stx-empty{color:var(--ink3);font-style:italic}
+
+/* ---------- transcript pane ---------- */
+.chunk-pane{padding:14px 16px 40px;overflow:auto;flex:1}
+.chunk{
+  background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:var(--radius);padding:11px 13px 9px;margin-bottom:9px;
+}
+.chunk.flagged{border-left-color:var(--flag);background:#fff}
+.chunk-meta{
+  display:flex;align-items:center;gap:9px;margin-bottom:7px;
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink3);
+  letter-spacing:.03em;
+}
+.chunk-meta .ts{color:var(--accent);font-weight:500}
+.chunk.flagged .chunk-meta .ts{color:var(--flag)}
+.bar{
+  flex:0 0 46px;height:3px;background:var(--line2);border-radius:2px;overflow:hidden;
+}
+.bar i{display:block;height:100%;background:var(--accent2)}
+.chunk.flagged .bar i{background:var(--flag)}
+.chunk-meta .spacer{margin-left:auto}
+.mv{
+  border:none;background:transparent;color:var(--ink3);padding:1px 4px;border-radius:2px;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;
+}
+.mv:hover{background:var(--line2);color:var(--ink)}
+.chunk-body{font-size:14.5px;line-height:1.72;word-break:break-word}
+.chunk-body mark{background:var(--accent-soft);color:inherit;padding:0 1px;border-radius:2px}
+.pane-empty{
+  padding:40px 18px;text-align:center;color:var(--ink3);font-size:13.5px;line-height:1.8;
+}
+.pane-empty b{display:block;color:var(--ink2);font-weight:500;margin-bottom:4px;font-size:14px}
+
+/* ---------- live ---------- */
+.live-wrap{
+  background:#12332F;color:#DCEBE8;border-bottom:1px solid #0B211E;
+  padding:9px 20px 10px;display:none;
+}
+.live-wrap.on{display:block}
+.live-top{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+  letter-spacing:.13em;text-transform:uppercase;
+}
+.dot{
+  width:7px;height:7px;border-radius:50%;background:#7FD8C8;flex:0 0 auto;
+  animation:pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.live-wrap.paused .dot{background:#C9A227;animation:none}
+.live-page{
+  font-size:15px;font-weight:600;letter-spacing:-.01em;color:#fff;
+  text-transform:none;font-family:'IBM Plex Sans KR',sans-serif;
+}
+.live-conf{color:#8FB8B1}
+.live-top .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.btn.live{
+  background:transparent;border-color:#3D6660;color:#DCEBE8;padding:5px 11px;font-size:12px;
+}
+.btn.live:hover{border-color:#7FD8C8;background:#0E2A26}
+.live-text{
+  margin-top:7px;font-size:13.5px;line-height:1.6;color:#B9D4CF;
+  min-height:1.6em;max-height:3.2em;overflow:hidden;
+  font-family:'IBM Plex Sans KR',sans-serif;
+}
+.live-text .interim{color:#6F938D}
+.live-hint{margin-top:6px;font-size:11.5px;color:#7FA39D;line-height:1.5}
+
+/* ---------- modal ---------- */
+.scrim{
+  position:fixed;inset:0;background:rgba(19,22,27,.42);z-index:40;
+  display:grid;place-items:center;padding:20px;
+}
+.scrim[hidden]{display:none}
+.modal{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  width:min(620px,100%);max-height:86vh;overflow:auto;padding:20px 22px 18px;
+  box-shadow:0 8px 30px rgba(16,20,28,.2);
+}
+.modal h3{margin:0 0 3px;font-size:16px;font-weight:600}
+.modal p.hint{margin:0 0 14px;font-size:13px;color:var(--ink2);line-height:1.65}
+textarea{
+  width:100%;min-height:220px;resize:vertical;padding:11px 12px;
+  border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);
+  font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.65;
+}
+textarea:focus{outline:2px solid var(--accent2);outline-offset:-1px;border-color:var(--accent2)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:13px;flex-wrap:wrap}
+.modal-actions .left{margin-right:auto}
+
+/* ---------- toast ---------- */
+#toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(8px);
+  background:var(--ink);color:#fff;padding:9px 15px;border-radius:var(--radius);
+  font-size:13px;z-index:60;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---------- 태블릿: 손가락과 펜을 위한 크기 ---------- */
+@media (pointer:coarse){
+  body{font-size:16px}
+  .btn{padding:11px 16px;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+  .btn.ghost{padding:11px 12px}
+  .iconbtn{width:44px;height:44px;font-size:15px}
+  .pager .num{font-size:15px;min-width:76px}
+  .mv{
+    min-width:40px;min-height:36px;font-size:15px;
+    border:1px solid var(--line2);border-radius:var(--radius);margin-left:2px;
+  }
+  .mv:active{background:var(--accent-soft)}
+  .chunk{padding:14px 15px 11px;margin-bottom:11px}
+  .chunk-meta{font-size:11.5px;gap:11px;margin-bottom:9px}
+  .chunk-body{font-size:16px;line-height:1.75}
+  .ribbon{height:44px}
+  .ribbon .seg{min-width:4px}
+  .filetag{font-size:12px}
+  .slide-text{font-size:16px}
+}
+
+/* 세로 태블릿: 두 칸은 좁으니 위아래로 쌓되 슬라이드를 크게 둡니다 */
+@media (max-width:900px){
+  main{grid-template-columns:1fr}
+  .colhead{position:static}
+  .slide-pane{padding:14px;max-height:none}
+}
+
+/* 가로 태블릿: 슬라이드를 넓게, 발화는 읽기 좋은 폭으로 */
+@media (min-width:901px) and (max-width:1400px){
+  main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+}
+
+/* 낮은 가로 화면(태블릿 가로)에서 상단 고정 요소가 화면을 잡아먹지 않게 */
+@media (max-height:820px) and (min-width:901px){
+  header{padding:10px 18px 9px}
+  h1{font-size:17px}
+  .ribbon-wrap{padding:8px 18px 7px}
+  .ribbon{height:26px}
+}
+
+@media (max-width:620px){
+  header{position:static}
+  .ribbon-wrap{position:static}
+  .brand{width:100%}
+  .slide-pane{padding:10px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header id="hdr">
+  <div class="brand">
+    <span class="eyebrow">Lecture transcript alignment</span>
+    <h1>정렬 <em>·</em> 녹취록을 강의안에 붙입니다</h1>
+  </div>
+  <div class="controls">
+    <button class="btn" id="btnPdf">강의안 PDF</button>
+    <span class="filetag empty" id="tagPdf">없음</span>
+    <button class="btn" id="btnTx">녹취록</button>
+    <span class="filetag empty" id="tagTx">없음</span>
+    <button class="btn primary" id="btnRun" disabled>정렬 실행</button>
+    <button class="btn" id="btnLive" disabled>라이브 시작</button>
+    <button class="btn ghost" id="btnSample">샘플로 보기</button>
+    <button class="btn ghost" id="btnExport">내보내기</button>
+  </div>
+</header>
+
+<div class="live-wrap" id="liveWrap">
+  <div class="live-top">
+    <span class="dot"></span>
+    <span id="liveState">듣는 중</span>
+    <span class="live-page" id="livePage">p.1</span>
+    <span class="live-conf" id="liveConf"></span>
+    <span class="right">
+      <button class="btn live" id="btnLiveFollow">따라가기 켬</button>
+      <button class="btn live" id="btnLiveStop">중지</button>
+    </span>
+  </div>
+  <div class="live-text" id="liveText"></div>
+  <div class="live-hint" id="liveHint">받아쓰기가 부정확해도 괜찮습니다. 페이지 판정에는 키워드만 씁니다.</div>
+</div>
+
+<div class="ribbon-wrap" id="ribWrap">
+  <div class="ribbon-label">
+    <span>정렬 스트립 — 강의 흐름과 슬라이드 대응</span>
+    <span id="ribStat"></span>
+  </div>
+  <div class="ribbon-empty" id="ribbonEmpty">정렬을 실행하면 여기에 강의 전체 흐름이 나타납니다</div>
+  <div class="ribbon" id="ribbon" hidden></div>
+</div>
+
+<main>
+  <section class="col">
+    <div class="colhead">
+      <h2>슬라이드</h2>
+      <div class="pager">
+        <button class="iconbtn" id="prevPage" disabled>&#9664;</button>
+        <span class="num" id="pageNum">— / —</span>
+        <button class="iconbtn" id="nextPage" disabled>&#9654;</button>
+      </div>
+    </div>
+    <div class="slide-pane" id="slidePane">
+      <div class="pane-empty"><b>강의안을 불러오세요</b>PDF를 열면 페이지별 텍스트를 추출합니다.<br>PDF 없이 알고리즘만 보려면 &lsquo;샘플로 보기&rsquo;를 누르세요.</div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="colhead">
+      <h2>이 페이지에서 나온 말</h2>
+      <span id="chunkCount" class="filetag empty">—</span>
+      <button class="btn ghost" id="btnCopyPage">본문 복사</button>
+    </div>
+    <div class="chunk-pane" id="chunkPane">
+      <div class="pane-empty"><b>아직 정렬 전입니다</b>강의안과 녹취록을 넣고 정렬을 실행하면<br>각 발화가 해당 슬라이드로 배치됩니다.</div>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="txModal" hidden>
+  <div class="modal">
+    <h3>녹취록 넣기</h3>
+    <p class="hint">클로바노트·다글로에서 내려받은 텍스트를 그대로 붙여넣으세요. <code>[00:12:34]</code> 형식의 타임스탬프나 SRT 자막도 그대로 인식합니다. 없으면 순수 텍스트만으로도 정렬됩니다.</p>
+    <textarea id="txArea" placeholder="여기에 붙여넣기…"></textarea>
+    <div class="modal-actions">
+      <button class="btn left" id="btnTxFile">텍스트 파일 열기</button>
+      <button class="btn" id="btnTxCancel">취소</button>
+      <button class="btn primary" id="btnTxSave">넣기</button>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="exModal" hidden>
+  <div class="modal">
+    <h3>내보내기</h3>
+    <p class="hint">페이지별로 정리된 마크다운입니다. 그대로 학습자료 워크플로에 넣으시면 됩니다.</p>
+    <textarea id="exArea" readonly></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="btnExClose">닫기</button>
+      <button class="btn primary" id="btnExCopy">복사</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="filePdf" accept="application/pdf" hidden>
+<input type="file" id="fileTx" accept=".txt,.srt,.vtt,.md,text/plain" hidden>
+<div id="toast"></div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ===================== state ===================== */
+const S = {
+  pdfDoc:null,
+  pages:[],        // {text}
+  chunks:[],       // {ts, text, page, score, flagged}
+  cur:0,
+  aligned:false,
+  sample:false,
+};
+
+const $ = id => document.getElementById(id);
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('on'), 2200);
+}
+function syncStickyOffsets(){
+  document.documentElement.style.setProperty('--headh', $('hdr').offsetHeight+'px');
+  document.documentElement.style.setProperty('--ribh', $('ribWrap').offsetHeight+'px');
+}
+window.addEventListener('resize', syncStickyOffsets);
+
+/* ===================== tokenizing =====================
+   한국어는 형태소 분석기 없이도 음절 bigram으로 충분히 잡힙니다.
+   의학 강의는 라틴어/영어 고유명사 밀도가 높아 그쪽은 통째 토큰으로 씁니다. */
+function tokenize(text){
+  const out = [];
+  const low = (text||'').toLowerCase();
+  const latin = low.match(/[a-z][a-z0-9'\-]{1,}/g) || [];
+  for (const w of latin) if (!STOP_EN.has(w)) out.push(w);
+  const nums = low.match(/\d+(?:\.\d+)?/g) || [];
+  for (const n of nums) out.push('#'+n);
+  const runs = (text||'').match(/[가-힣]{2,}/g) || [];
+  for (const run of runs){
+    for (let i=0;i<run.length-1;i++) out.push(run.slice(i,i+2));
+  }
+  return out;
+}
+const STOP_EN = new Set(['the','and','for','with','that','this','are','was','from','not','but','you','can','its','has','have','all','which','when','their','there','been','also','more','than','into','such','they','may','who','one','two']);
+
+function tf(tokens){
+  const m = new Map();
+  for (const t of tokens) m.set(t, (m.get(t)||0)+1);
+  return m;
+}
+function buildIdf(docTokenMaps){
+  const N = docTokenMaps.length, df = new Map();
+  for (const m of docTokenMaps) for (const t of m.keys()) df.set(t,(df.get(t)||0)+1);
+  const idf = new Map();
+  for (const [t,d] of df) idf.set(t, Math.log(1 + N/(1+d)));
+  return idf;
+}
+function vec(tfMap, idf){
+  const v = new Map(); let norm = 0;
+  for (const [t,c] of tfMap){
+    const w = (1+Math.log(c)) * (idf.get(t)||0);
+    if (w>0){ v.set(t,w); norm += w*w; }
+  }
+  return {v, norm:Math.sqrt(norm)||1};
+}
+function cosine(a,b){
+  let dot=0;
+  const [small,big] = a.v.size<b.v.size ? [a,b] : [b,a];
+  for (const [t,w] of small.v){ const o = big.v.get(t); if (o) dot += w*o; }
+  return dot/(a.norm*b.norm);
+}
+
+/* ===================== transcript parsing ===================== */
+function parseTranscript(raw){
+  const text = (raw||'').replace(/\r/g,'').trim();
+  if (!text) return [];
+  const cues = [];
+
+  // SRT / VTT
+  if (/\d\d:\d\d:\d\d[,.]\d{3}\s*-->/.test(text)){
+    const blocks = text.split(/\n\s*\n/);
+    for (const b of blocks){
+      const m = b.match(/(\d\d):(\d\d):(\d\d)[,.](\d{3})\s*-->/);
+      if (!m) continue;
+      const body = b.split('\n').filter(l=>!/-->/.test(l) && !/^\d+$/.test(l.trim())).join(' ').trim();
+      if (body) cues.push({sec:+m[1]*3600 + +m[2]*60 + +m[3], text:body});
+    }
+  } else {
+    // 라인 앞/뒤에 [00:12:34] 또는 00:12 형태
+    for (const line of text.split('\n')){
+      const t = line.trim(); if (!t) continue;
+      const m = t.match(/^[\[(]?(\d{1,2}):(\d{2})(?::(\d{2}))?[\])]?\s*(.*)$/);
+      if (m && m[4] !== undefined && m[4].length){
+        const sec = m[3] ? (+m[1]*3600 + +m[2]*60 + +m[3]) : (+m[1]*60 + +m[2]);
+        cues.push({sec, text:m[4].trim()});
+      } else {
+        cues.push({sec:null, text:t.replace(/^화자\s*\d+\s*[:：]\s*/,'')});
+      }
+    }
+  }
+  return mergeCues(cues);
+}
+
+// 260자 내외로 묶되 문장 경계를 지킵니다.
+function mergeCues(cues){
+  const TARGET = 260, chunks = [];
+  let buf = '', ts = null;
+  const flush = ()=>{ const t = buf.trim(); if (t) chunks.push({ts, text:t}); buf=''; ts=null; };
+  for (const c of cues){
+    if (ts===null) ts = c.sec;
+    buf += (buf ? ' ' : '') + c.text;
+    if (buf.length >= TARGET && /[.!?。]|다\s*$|요\s*$/.test(buf.slice(-3))) flush();
+    else if (buf.length >= TARGET*1.9) flush();
+  }
+  flush();
+  return chunks;
+}
+
+/* ===================== alignment ===================== */
+/* 각 발화를 따로 매칭하지 않고, 슬라이드 순서를 지키는 최적 경로를 찾습니다.
+   dp[i][p] = score(i,p) + max( 앞 발화가 p 이하 페이지에 있던 최선의 점수 )      */
+function align(){
+  const pageMaps = S.pages.map(p => tf(tokenize(p.text)));
+  const chunkMaps = S.chunks.map(c => tf(tokenize(c.text)));
+  const idf = buildIdf(pageMaps);
+  const pv = pageMaps.map(m => vec(m, idf));
+  const cv = chunkMaps.map(m => vec(m, idf));
+
+  const n = S.chunks.length, m = S.pages.length;
+  if (!n || !m) return;
+
+  const SCORE = [];
+  for (let i=0;i<n;i++){
+    const row = new Float64Array(m);
+    for (let p=0;p<m;p++) row[p] = cosine(cv[i], pv[p]);
+    SCORE.push(row);
+  }
+
+  const STAY = 0.045;                   // 같은 페이지에 머무는 쪽에 약한 가산점
+  const dp = [], back = [];
+  for (let i=0;i<n;i++){ dp.push(new Float64Array(m)); back.push(new Int32Array(m)); }
+
+  for (let p=0;p<m;p++){ dp[0][p] = SCORE[0][p]; back[0][p] = -1; }
+  for (let i=1;i<n;i++){
+    let bestVal = -Infinity, bestIdx = 0;
+    for (let p=0;p<m;p++){
+      if (dp[i-1][p] > bestVal){ bestVal = dp[i-1][p]; bestIdx = p; }   // prefix max, q<=p
+      const stayVal = dp[i-1][p] + STAY;
+      if (stayVal >= bestVal){ dp[i][p] = SCORE[i][p] + stayVal; back[i][p] = p; }
+      else { dp[i][p] = SCORE[i][p] + bestVal; back[i][p] = bestIdx; }
+    }
+  }
+
+  let end = 0;
+  for (let p=1;p<m;p++) if (dp[n-1][p] > dp[n-1][end]) end = p;
+  const path = new Array(n); path[n-1] = end;
+  for (let i=n-1;i>0;i--) path[i-1] = back[i][path[i]];
+
+  const scores = [];
+  for (let i=0;i<n;i++){
+    const p = path[i];
+    S.chunks[i].page = p;
+    S.chunks[i].score = SCORE[i][p];
+    let argmax = 0;
+    for (let q=1;q<m;q++) if (SCORE[i][q] > SCORE[i][argmax]) argmax = q;
+    S.chunks[i].flagged = SCORE[i][p] < 0.035 || (argmax !== p && SCORE[i][argmax] - SCORE[i][p] > 0.09);
+    scores.push(SCORE[i][p]);
+  }
+  const sorted = [...scores].sort((a,b)=>a-b);
+  S.scoreRef = sorted[Math.floor(sorted.length*0.9)] || 0.2;
+  S.aligned = true;
+}
+
+/* ===================== rendering ===================== */
+async function renderSlide(){
+  const pane = $('slidePane');
+  if (!S.pages.length){ return; }
+  const page = S.pages[S.cur];
+
+  if (S.pdfDoc){
+    pane.innerHTML = '<div class="slide-frame"><canvas id="pdfCanvas"></canvas></div>';
+    const pg = await S.pdfDoc.getPage(S.cur+1);
+    const canvas = $('pdfCanvas'), ctx = canvas.getContext('2d');
+    const avail = pane.clientWidth - 36;
+    const base = pg.getViewport({scale:1});
+    const scale = Math.min(2.2, Math.max(0.5, avail/base.width)) * (window.devicePixelRatio||1);
+    const vp = pg.getViewport({scale});
+    canvas.width = vp.width; canvas.height = vp.height;
+    await pg.render({canvasContext:ctx, viewport:vp}).promise;
+  } else {
+    const t = (page.text||'').trim();
+    pane.innerHTML = '<div class="slide-frame"><div class="slide-text"></div></div>';
+    const el = pane.querySelector('.slide-text');
+    if (t) el.textContent = t;
+    else el.innerHTML = '<span class="stx-empty">이 페이지에서 추출된 텍스트가 없습니다. 이미지 기반 슬라이드일 수 있습니다.</span>';
+  }
+  $('pageNum').textContent = (S.cur+1) + ' / ' + S.pages.length;
+  $('prevPage').disabled = S.cur===0;
+  $('nextPage').disabled = S.cur>=S.pages.length-1;
+}
+
+function fmtTs(sec){
+  if (sec===null || sec===undefined) return '· · ·';
+  const h = Math.floor(sec/3600), m2 = Math.floor((sec%3600)/60), s = Math.floor(sec%60);
+  return (h?String(h).padStart(2,'0')+':':'') + String(m2).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+function renderChunks(){
+  const pane = $('chunkPane');
+  if (!S.aligned){
+    $('chunkCount').textContent = '—';
+    return;
+  }
+  const list = S.chunks.map((c,i)=>({c,i})).filter(o=>o.c.page===S.cur);
+  $('chunkCount').textContent = list.length ? list.length + '개 발화' : '없음';
+  $('chunkCount').className = list.length ? 'filetag' : 'filetag empty';
+
+  if (!list.length){
+    pane.innerHTML = '<div class="pane-empty"><b>이 슬라이드에는 배치된 발화가 없습니다</b>교수님이 넘겨버린 페이지이거나,<br>인접 페이지로 밀려 들어갔을 수 있습니다.</div>';
+    return;
+  }
+  const pageTokens = new Set(tokenize(S.pages[S.cur].text));
+  pane.innerHTML = list.map(({c,i})=>{
+    const pct = Math.min(100, Math.round(c.score / (S.scoreRef||0.2) * 100));
+    return `<article class="chunk ${c.flagged?'flagged':''}" data-i="${i}">
+      <div class="chunk-meta">
+        <span class="ts">${fmtTs(c.ts)}</span>
+        <span class="bar"><i style="width:${pct}%"></i></span>
+        <span>${c.flagged?'확인 필요':'일치 '+pct+'%'}</span>
+        <span class="spacer"></span>
+        <button class="mv" data-act="prev" title="앞 페이지로" aria-label="앞 페이지로 옮기기">←</button>
+        <button class="mv" data-act="next" title="뒤 페이지로" aria-label="뒤 페이지로 옮기기">→</button>
+        <button class="mv" data-act="cascade" title="여기부터 끝까지 뒤로 밀기" aria-label="여기부터 끝까지 뒤로 밀기">⇥</button>
+      </div>
+      <div class="chunk-body">${highlight(c.text, pageTokens)}</div>
+    </article>`;
+  }).join('');
+}
+
+function highlight(text, pageTokens){
+  const esc = text.replace(/[&<>]/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+  return esc.replace(/[A-Za-z][A-Za-z0-9'\-]{2,}/g, w =>
+    pageTokens.has(w.toLowerCase()) ? '<mark>'+w+'</mark>' : w);
+}
+
+function renderRibbon(){
+  const rib = $('ribbon'), empty = $('ribbonEmpty');
+  if (!S.aligned){ rib.hidden = true; empty.hidden = false; return; }
+  rib.hidden = false; empty.hidden = true;
+
+  let html = '', prev = -1;
+  S.chunks.forEach((c,i)=>{
+    if (prev !== -1 && c.page !== prev) html += '<span class="brk"></span>';
+    const rel = Math.max(0.18, Math.min(1, c.score/(S.scoreRef||0.2)));
+    html += `<span class="seg ${c.flagged?'flagged':''} ${c.page===S.cur?'active':''}"
+       data-i="${i}" style="height:${Math.round(8+rel*22)}px;opacity:${(0.35+rel*0.65).toFixed(2)}"
+       title="p.${c.page+1} · ${fmtTs(c.ts)}"></span>`;
+    prev = c.page;
+  });
+  rib.innerHTML = html;
+
+  const flagged = S.chunks.filter(c=>c.flagged).length;
+  const used = new Set(S.chunks.map(c=>c.page)).size;
+  $('ribStat').textContent = `발화 ${S.chunks.length} · 슬라이드 ${used}/${S.pages.length} 사용 · 확인 필요 ${flagged}`;
+  syncStickyOffsets();
+}
+
+function renderAll(){ renderSlide(); renderChunks(); renderRibbon(); }
+
+/* ===================== events ===================== */
+$('btnPdf').onclick = ()=> $('filePdf').click();
+$('filePdf').onchange = async e=>{
+  const f = e.target.files[0]; if (!f) return;
+  toast('PDF 읽는 중…');
+  try{
+    const buf = await f.arrayBuffer();
+    S.pdfDoc = await pdfjsLib.getDocument({data:buf}).promise;
+    S.pages = [];
+    for (let i=1;i<=S.pdfDoc.numPages;i++){
+      const pg = await S.pdfDoc.getPage(i);
+      const tc = await pg.getTextContent();
+      S.pages.push({text: tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ').trim()});
+    }
+    S.sample = false; S.aligned = false; S.cur = 0;
+    $('tagPdf').textContent = f.name; $('tagPdf').className = 'filetag';
+    const withText = S.pages.filter(p=>p.text.length>20).length;
+    renderAll(); updateRun();
+    if (withText < S.pages.length*0.4)
+      toast(`${S.pdfDoc.numPages}쪽 · 텍스트가 거의 없습니다. 이미지 기반 PDF는 정렬이 안 됩니다.`);
+    else toast(`${S.pdfDoc.numPages}쪽 불러왔습니다`);
+  }catch(err){
+    toast('PDF를 열지 못했습니다: ' + err.message);
+  }
+};
+
+$('btnTx').onclick = ()=>{ $('txModal').hidden = false; $('txArea').focus(); };
+$('btnTxCancel').onclick = ()=> $('txModal').hidden = true;
+$('btnTxFile').onclick = ()=> $('fileTx').click();
+$('fileTx').onchange = async e=>{
+  const f = e.target.files[0]; if (!f) return;
+  $('txArea').value = await f.text();
+  $('txArea').dataset.name = f.name;
+};
+$('btnTxSave').onclick = ()=>{
+  const raw = $('txArea').value;
+  const chunks = parseTranscript(raw);
+  if (!chunks.length){ toast('읽을 내용이 없습니다'); return; }
+  S.chunks = chunks; S.aligned = false;
+  $('tagTx').textContent = ($('txArea').dataset.name || '붙여넣기') + ' · ' + chunks.length;
+  $('tagTx').className = 'filetag';
+  $('txModal').hidden = true;
+  updateRun(); renderAll();
+  toast(`발화 ${chunks.length}개로 나눴습니다`);
+};
+
+function updateRun(){
+  $('btnRun').disabled = !(S.pages.length && S.chunks.length);
+  $('btnLive').disabled = !S.pages.length;      // 라이브는 녹취록 없이도 시작합니다
+}
+
+$('btnRun').onclick = ()=>{
+  const t0 = performance.now();
+  align();
+  S.cur = S.chunks[0]?.page ?? 0;
+  renderAll();
+  toast(`정렬 완료 · ${Math.round(performance.now()-t0)}ms`);
+};
+
+$('prevPage').onclick = ()=>{ if (S.cur>0){ S.cur--; renderAll(); } };
+$('nextPage').onclick = ()=>{ if (S.cur<S.pages.length-1){ S.cur++; renderAll(); } };
+document.addEventListener('keydown', e=>{
+  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.key==='ArrowLeft') $('prevPage').click();
+  if (e.key==='ArrowRight') $('nextPage').click();
+});
+
+$('ribbon').onclick = e=>{
+  const seg = e.target.closest('.seg'); if (!seg) return;
+  S.cur = S.chunks[+seg.dataset.i].page; renderAll();
+};
+
+$('chunkPane').onclick = e=>{
+  const btn = e.target.closest('.mv'); if (!btn) return;
+  const i = +btn.closest('.chunk').dataset.i;
+  const act = btn.dataset.act;
+  const last = S.pages.length-1;
+  if (act==='prev' && S.chunks[i].page>0) S.chunks[i].page--;
+  else if (act==='next' && S.chunks[i].page<last) S.chunks[i].page++;
+  else if (act==='cascade'){
+    for (let k=i;k<S.chunks.length;k++)
+      if (S.chunks[k].page<last) S.chunks[k].page++;
+    toast('여기부터 끝까지 한 페이지씩 밀었습니다');
+  }
+  S.chunks[i].flagged = false;
+  renderChunks(); renderRibbon();
+};
+
+$('btnCopyPage').onclick = ()=>{
+  const txt = S.chunks.filter(c=>c.page===S.cur).map(c=>c.text).join('\n\n');
+  if (!txt){ toast('복사할 내용이 없습니다'); return; }
+  navigator.clipboard.writeText(txt).then(()=>toast('이 페이지 발화를 복사했습니다'));
+};
+
+$('btnExport').onclick = ()=>{
+  if (!S.aligned){ toast('먼저 정렬을 실행하세요'); return; }
+  let md = '# 강의안 정렬 결과\n\n';
+  S.pages.forEach((p,idx)=>{
+    const list = S.chunks.filter(c=>c.page===idx);
+    if (!list.length) return;
+    const title = (p.text||'').slice(0,60).trim();
+    md += `## p.${idx+1}${title ? ' — ' + title : ''}\n\n`;
+    for (const c of list) md += `**[${fmtTs(c.ts)}]** ${c.text}\n\n`;
+  });
+  $('exArea').value = md;
+  $('exModal').hidden = false;
+};
+$('btnExClose').onclick = ()=> $('exModal').hidden = true;
+$('btnExCopy').onclick = ()=>{
+  navigator.clipboard.writeText($('exArea').value).then(()=>{ toast('복사했습니다'); });
+};
+
+/* ===================== 태블릿 대응 =====================
+   iPadOS는 어떤 브라우저를 깔아도 내부 엔진이 WebKit입니다.
+   Chrome 아이콘이어도 Safari와 같은 제약을 받으므로 따로 알려줍니다.        */
+const IS_IPADOS = /iP(ad|hone|od)/.test(navigator.userAgent) ||
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_TOUCH = window.matchMedia('(pointer:coarse)').matches;
+let iosWarned = false;
+
+/* 강의 중 화면이 꺼지면 인식도 멈춥니다 */
+let wakeLock = null;
+async function holdScreenAwake(){
+  if (!('wakeLock' in navigator)) return false;
+  try{
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', ()=>{ wakeLock = null; });
+    return true;
+  }catch(err){ return false; }
+}
+function releaseScreen(){
+  if (wakeLock){ try{ wakeLock.release(); }catch(err){} wakeLock = null; }
+}
+// 앱 전환 후 돌아오면 잠금이 풀려 있습니다. 다시 겁니다.
+document.addEventListener('visibilitychange', ()=>{
+  if (document.visibilityState === 'visible' && LIVE.on && !wakeLock) holdScreenAwake();
+});
+
+/* 슬라이드 좌우 스와이프로 페이지 넘기기 */
+(function enableSwipe(){
+  const pane = $('slidePane');
+  let x0 = null, y0 = null;
+  pane.addEventListener('touchstart', e=>{
+    if (e.touches.length !== 1) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, {passive:true});
+  pane.addEventListener('touchend', e=>{
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)*1.6) return;
+    if (dx < 0) $('nextPage').click(); else $('prevPage').click();
+  }, {passive:true});
+})();
+
+/* ===================== live tracking =====================
+   사후 정렬은 전체 경로를 보고 DP를 돌리지만, 라이브는 미래를 못 봅니다.
+   그래서 forward Viterbi를 한 발화씩 증분 갱신합니다.
+   페이지 전이는 뒤로 가지 않고(단조), 확신이 설 때만 화면을 넘깁니다.     */
+const LIVE = {
+  rec:null, on:false, follow:true,
+  dp:null, idf:null, pv:null,
+  cur:0, pending:-1, hold:0,
+  log:[], startedAt:0, restarts:0
+};
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function livePrepare(){
+  const pageMaps = S.pages.map(p => tf(tokenize(p.text)));
+  LIVE.idf = buildIdf(pageMaps);
+  LIVE.pv  = pageMaps.map(m => vec(m, LIVE.idf));
+  LIVE.dp  = new Float64Array(S.pages.length);
+  // 강의는 앞쪽에서 시작합니다. 초반 페이지에 약한 사전 확률을 줍니다.
+  for (let p=0;p<S.pages.length;p++) LIVE.dp[p] = -0.012*p;
+  LIVE.cur = 0; LIVE.pending = -1; LIVE.hold = 0; LIVE.log = [];
+}
+
+function liveStep(phrase){
+  const cv = vec(tf(tokenize(phrase)), LIVE.idf);
+  const m = S.pages.length;
+  const score = new Float64Array(m);
+  for (let p=0;p<m;p++) score[p] = cosine(cv, LIVE.pv[p]);
+
+  const STAY = 0.045, next = new Float64Array(m);
+  let pre = -Infinity;
+  for (let p=0;p<m;p++){
+    if (LIVE.dp[p] > pre) pre = LIVE.dp[p];
+    next[p] = score[p] + Math.max(pre, LIVE.dp[p] + STAY);
+  }
+  // 최근 발화에 무게를 실어, 초반 판정이 뒤까지 고착되지 않게 합니다.
+  let best = -Infinity, arg = 0;
+  for (let p=0;p<m;p++){ if (next[p] > best){ best = next[p]; arg = p; } }
+  for (let p=0;p<m;p++) LIVE.dp[p] = (next[p] - best) * 0.92;
+
+  // 히스테리시스: 같은 후보가 두 번 연속 나와야 페이지를 넘깁니다.
+  if (arg !== LIVE.cur){
+    if (arg === LIVE.pending) LIVE.hold++;
+    else { LIVE.pending = arg; LIVE.hold = 1; }
+    const margin = LIVE.dp[arg] - LIVE.dp[LIVE.cur];
+    if (LIVE.hold >= 2 || margin > 0.16){
+      LIVE.cur = arg; LIVE.pending = -1; LIVE.hold = 0;
+    }
+  } else { LIVE.pending = -1; LIVE.hold = 0; }
+
+  LIVE.log.push({ts: Math.round((Date.now()-LIVE.startedAt)/1000), text:phrase, page:LIVE.cur});
+
+  const conf = Math.max(...score);
+  $('livePage').textContent = 'p.' + (LIVE.cur+1);
+  $('liveConf').textContent = conf < 0.03 ? '신호 약함' : '일치 ' + Math.round(Math.min(1, conf/0.25)*100) + '%';
+  if (LIVE.follow && S.cur !== LIVE.cur){ S.cur = LIVE.cur; renderSlide(); renderChunks(); renderRibbon(); }
+}
+
+function liveStart(){
+  if (!SR){
+    toast(IS_IPADOS
+      ? '이 아이패드에서는 실시간 인식을 쓸 수 없습니다. 사후 정렬로 사용하세요.'
+      : '이 브라우저는 실시간 인식을 지원하지 않습니다. Chrome이나 Edge에서 열어주세요.');
+    return;
+  }
+  if (!S.pages.length){ toast('먼저 강의안을 불러오세요'); return; }
+
+  if (IS_IPADOS && !iosWarned){
+    iosWarned = true;
+    $('btnLive').textContent = '그래도 시작';
+    toast('아이패드는 브라우저 제약으로 인식이 자주 끊깁니다. 한 번 더 누르면 시작합니다.');
+    return;
+  }
+
+  livePrepare();
+  holdScreenAwake().then(ok=>{
+    $('liveHint').textContent = ok
+      ? '화면 꺼짐을 막아 두었습니다. 받아쓰기가 부정확해도 페이지 판정에는 키워드만 씁니다.'
+      : '이 브라우저는 화면 꺼짐 방지를 지원하지 않습니다. 설정에서 자동 잠금을 꺼두세요.';
+  });
+  const rec = new SR();
+  rec.lang = 'ko-KR';
+  rec.continuous = true;
+  rec.interimResults = true;
+
+  rec.onresult = e=>{
+    let interim = '';
+    for (let i=e.resultIndex;i<e.results.length;i++){
+      const r = e.results[i];
+      if (r.isFinal){
+        const t = r[0].transcript.trim();
+        if (t) liveStep(t);
+      } else interim += r[0].transcript;
+    }
+    const tail = LIVE.log.slice(-1)[0];
+    $('liveText').innerHTML =
+      (tail ? tail.text.slice(-90) + ' ' : '') +
+      (interim ? '<span class="interim">' + interim.slice(-60) + '</span>' : '');
+  };
+
+  // 브라우저가 주기적으로 인식을 끊습니다. 중지 버튼을 누르기 전까지 자동으로 다시 엽니다.
+  rec.onend = ()=>{
+    if (!LIVE.on) return;
+    LIVE.restarts++;
+    setTimeout(()=>{ if (LIVE.on){ try{ rec.start(); }catch(err){} } }, 250);
+  };
+  rec.onerror = ev=>{
+    if (ev.error === 'not-allowed'){
+      toast('마이크 권한이 필요합니다');
+      liveStop();
+    } else if (ev.error === 'network'){
+      $('liveState').textContent = '연결 끊김';
+      $('liveWrap').classList.add('paused');
+    }
+  };
+  rec.onstart = ()=>{
+    $('liveState').textContent = '듣는 중';
+    $('liveWrap').classList.remove('paused');
+  };
+
+  LIVE.rec = rec; LIVE.on = true; LIVE.startedAt = Date.now(); LIVE.restarts = 0;
+  try{ rec.start(); }catch(err){ toast('시작하지 못했습니다: '+err.message); return; }
+
+  $('liveWrap').classList.add('on');
+  $('btnLive').textContent = '라이브 중';
+  $('btnLive').classList.add('primary');
+  $('liveText').textContent = '';
+  $('livePage').textContent = 'p.1';
+  syncStickyOffsets();
+}
+
+function liveStop(){
+  LIVE.on = false;
+  releaseScreen();
+  if (LIVE.rec){ try{ LIVE.rec.stop(); }catch(err){} LIVE.rec = null; }
+  $('liveWrap').classList.remove('on');
+  $('btnLive').textContent = '라이브 시작';
+  iosWarned = false;
+  $('btnLive').classList.remove('primary');
+  syncStickyOffsets();
+
+  if (LIVE.log.length){
+    const mins = Math.round((Date.now()-LIVE.startedAt)/60000);
+    S.chunks = mergeCues(LIVE.log.map(l=>({sec:l.ts, text:l.text})));
+    align();
+    S.cur = S.chunks[0].page;
+    $('tagTx').textContent = `라이브 ${mins}분 · ${S.chunks.length}`;
+    $('tagTx').className = 'filetag';
+    updateRun(); renderAll();
+    toast('라이브 기록을 전체 재정렬했습니다. 정확한 녹취록이 생기면 다시 넣어 정렬하세요.');
+  }
+}
+
+$('btnLive').onclick = ()=> LIVE.on ? liveStop() : liveStart();
+$('btnLiveStop').onclick = ()=> liveStop();
+$('btnLiveFollow').onclick = ()=>{
+  LIVE.follow = !LIVE.follow;
+  $('btnLiveFollow').textContent = LIVE.follow ? '따라가기 켬' : '따라가기 끔';
+  if (LIVE.follow){ S.cur = LIVE.cur; renderAll(); }
+};
+
+/* ===================== sample ===================== */
+$('btnSample').onclick = ()=>{
+  S.pdfDoc = null; S.sample = true; S.cur = 0;
+  S.pages = SAMPLE_PAGES.map(t=>({text:t}));
+  S.chunks = parseTranscript(SAMPLE_TX);
+  $('tagPdf').textContent = '샘플 강의안 6쪽'; $('tagPdf').className='filetag';
+  $('tagTx').textContent = '샘플 녹취록 · ' + S.chunks.length; $('tagTx').className='filetag';
+  updateRun(); align(); S.cur = S.chunks[0].page; renderAll();
+  toast('샘플로 정렬했습니다. 스트립을 눌러 이동해 보세요.');
+};
+
+const SAMPLE_PAGES = [
+`급성 신손상 Acute Kidney Injury — 정의와 분류
+KDIGO 진단 기준: 48시간 이내 혈청 크레아티닌 0.3 mg/dL 이상 상승, 또는 7일 이내 기저치의 1.5배 이상 상승, 또는 6시간 이상 소변량 0.5 mL/kg/hr 미만
+Stage 1 / 2 / 3 분류`,
+
+`AKI의 원인 분류 — Prerenal, Intrinsic, Postrenal
+Prerenal azotemia: 신혈류 감소, 탈수, 심부전, 간신증후군
+Intrinsic: 급성 세뇨관 괴사 ATN, 사구체신염, 급성 간질성 신염 AIN
+Postrenal: 요로 폐색, 전립선비대, 양측성 결석`,
+
+`Prerenal vs ATN 감별
+BUN/Cr ratio: prerenal > 20, ATN < 15
+FENa: prerenal < 1%, ATN > 2%
+Urine osmolality: prerenal > 500, ATN < 350
+소변 침사: prerenal 정상, ATN muddy brown granular cast`,
+
+`급성 간질성 신염 Acute Interstitial Nephritis
+원인 약물: NSAID, penicillin, cephalosporin, PPI, allopurinol
+삼주징: 발열, 발진, 호산구증가 — 실제로 모두 나타나는 경우는 10% 미만
+소변 검사: 백혈구 원주, 호산구뇨
+치료: 원인 약물 중단, 스테로이드 고려`,
+
+`AKI의 합병증과 응급 투석 적응증
+고칼륨혈증, 대사성 산증, 요독증, 체액 과부하
+AEIOU: Acidosis, Electrolyte, Intoxication, Overload, Uremia
+고칼륨혈증 응급 처치: calcium gluconate, insulin+glucose, 베타작용제`,
+
+`조영제 유발 신병증 Contrast-Induced Nephropathy
+위험 인자: 기저 CKD, 당뇨병, 고령, 탈수, 조영제 용량
+예방: 생리식염수 수액, 신독성 약물 중단
+경과: 조영제 노출 후 24-48시간에 크레아티닌 상승, 3-5일에 정점, 대개 회복`];
+
+const SAMPLE_TX =
+`[00:00:12] 자 오늘은 급성 신손상 강의를 시작하겠습니다. 먼저 정의부터 보겠습니다.
+[00:00:41] KDIGO 기준이 제일 중요합니다. 48시간 이내에 크레아티닌이 0.3 이상 오르거나, 7일 이내에 기저치의 1.5배 이상 오르는 것. 그리고 소변량이 6시간 이상 시간당 0.5 밀리리터 퍼 킬로그램 미만인 경우. 이 세 가지 중 하나만 만족해도 진단합니다. 시험에 이 숫자 그대로 나옵니다.
+[00:01:38] Stage 분류는 1, 2, 3으로 나뉘는데 여기까지 외우실 필요는 없고 진단 기준 숫자만 확실히 하세요.
+[00:02:20] 다음으로 원인 분류로 넘어가겠습니다. 크게 세 가지로 나눕니다. Prerenal, intrinsic, postrenal.
+[00:02:55] Prerenal azotemia는 신장으로 가는 혈류가 줄어드는 겁니다. 탈수, 심부전, 그리고 간신증후군. 간신증후군은 나중에 간담췌에서 또 나오니까 연결해서 기억하세요.
+[00:03:40] Intrinsic 중에서는 급성 세뇨관 괴사, ATN이 제일 흔합니다. 그다음이 사구체신염, 급성 간질성 신염이고요. Postrenal은 폐색이니까 전립선비대나 양측성 결석을 생각하시면 됩니다.
+[00:04:35] 자 이제 제일 중요한 부분입니다. Prerenal이랑 ATN 감별. 이거 국시에 정말 자주 나옵니다.
+[00:05:02] BUN 대 크레아티닌 비율이 20보다 크면 prerenal, 15보다 작으면 ATN입니다. 그리고 FENa가 1퍼센트 미만이면 prerenal, 2퍼센트 넘으면 ATN이에요.
+[00:05:50] 소변 삼투압도 같이 보세요. Prerenal은 신장이 열심히 물을 아끼니까 500 이상으로 진하게 나오고, ATN은 세뇨관이 망가져서 농축을 못하니까 350 미만으로 묽게 나옵니다. 기전으로 이해하면 안 외워도 됩니다.
+[00:06:44] 침사에서 muddy brown granular cast 나오면 그건 ATN이라고 바로 생각하시면 되고요.
+[00:07:30] 다음은 급성 간질성 신염입니다. AIN이요.
+[00:07:52] 원인 약물이 중요한데 NSAID, 페니실린, 세팔로스포린, PPI, 알로퓨리놀. 이 다섯 개는 꼭 기억하세요.
+[00:08:35] 고전적으로 삼주징이라고 해서 발열, 발진, 호산구증가를 말하는데요. 실제 임상에서 세 개가 다 나오는 경우는 10퍼센트도 안 됩니다. 그러니까 삼주징 없다고 배제하시면 안 돼요.
+[00:09:20] 소변에서 백혈구 원주나 호산구뇨가 보이면 의심하시고, 치료는 원인 약물 중단이 제일 먼저입니다. 스테로이드는 고려해볼 수 있고요.
+[00:10:15] 이제 합병증하고 응급 투석 적응증 보겠습니다.
+[00:10:40] AEIOU로 외우시면 됩니다. Acidosis, Electrolyte, Intoxication, Overload, Uremia. 이거는 그냥 외우세요.
+[00:11:25] 고칼륨혈증 응급 처치 순서도 중요합니다. 칼슘 글루코네이트로 먼저 심장을 보호하고, 그다음 인슐린하고 포도당으로 칼륨을 세포 안으로 넣고, 베타작용제도 같이 쓸 수 있습니다.
+[00:12:30] 마지막으로 조영제 유발 신병증 짧게 보고 마치겠습니다.
+[00:12:55] 위험 인자는 기저 만성 콩팥병, 당뇨병, 고령, 탈수, 그리고 조영제 용량입니다. 기저 CKD가 제일 큰 위험 인자예요.
+[00:13:40] 예방은 생리식염수 수액이 핵심이고 신독성 약물은 중단하셔야 합니다.
+[00:14:20] 경과가 특징적인데, 조영제 맞고 24시간에서 48시간 사이에 크레아티닌이 오르기 시작해서 3일에서 5일에 정점을 찍고 대개는 회복됩니다. 이 시간 경과가 문제로 나옵니다. 오늘 여기까지 하겠습니다.`;
+
+syncStickyOffsets();
+</script>
+</body>
+</html>
